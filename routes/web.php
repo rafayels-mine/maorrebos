@@ -28,6 +28,7 @@ use App\Livewire\RiwayatTransaksi;
 use App\Livewire\SimulasiMargin;
 use App\Livewire\TenagaKerjaPage;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 /*
 |--------------------------------------------------------------------------
@@ -39,6 +40,20 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::redirect('/', '/login');
+
+// Menyajikan berkas disk `public` (gambar produk, dll.) tanpa symlink `public/storage`,
+// untuk hosting yang tidak mengizinkan symlink. Bila symlink ada, web server melayaninya langsung.
+Route::get('/storage/{path}', function (string $path) {
+    $disk = Storage::disk('public');
+
+    try {
+        abort_unless($disk->exists($path), 404);
+    } catch (\League\Flysystem\PathTraversalDetected) {
+        abort(404);
+    }
+
+    return response()->file($disk->path($path), ['Cache-Control' => 'public, max-age=604800']);
+})->where('path', '.*')->name('storage.publik');
 
 // Halaman login (HTML) dan respons 401 untuk klien JSON. Nama `login` dipakai middleware auth.
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
