@@ -2,6 +2,7 @@
 
 namespace App\Tests\Feature;
 
+use App\Livewire\KasirVisual;
 use App\Livewire\ProdukPage;
 use App\Models\Produk;
 use App\Services\HppService;
@@ -73,6 +74,34 @@ class ProdukKategoriTest extends TestCase
             ->assertSee('Produk Polos')->assertDontSee('Jus Honje')
             ->call('pilihKategori', '')
             ->assertSee('Jus Honje')->assertSee('Bayam Krispi')->assertSee('Produk Polos');
+    }
+
+    public function test_kasir_memfilter_produk_per_kategori(): void
+    {
+        $this->actingAs($this->kasir());
+        Produk::create(['nama_produk' => 'Jus Honje', 'kategori' => 'Minuman', 'harga_jual' => 12000, 'stok' => 5]);
+        Produk::create(['nama_produk' => 'Bayam Krispi', 'kategori' => 'Makanan', 'harga_jual' => 10000, 'stok' => 5]);
+        Produk::create(['nama_produk' => 'Produk Polos', 'harga_jual' => 5000, 'stok' => 5]);
+        Produk::create(['nama_produk' => 'Belum Berharga', 'kategori' => 'Makanan', 'stok' => 5]);
+
+        $c = Livewire::test(KasirVisual::class)
+            ->assertSeeInOrder(['Semua', '3', 'Tanpa kategori', '1', 'Makanan', '1', 'Minuman', '1'])
+            ->assertSee('Jus Honje')->assertSee('Bayam Krispi')->assertSee('Produk Polos')
+            ->call('pilihKategori', 'Makanan')
+            ->assertSet('filterKategori', 'Makanan')
+            ->assertSee('Bayam Krispi')->assertDontSee('Jus Honje')->assertDontSee('Produk Polos')
+            ->call('pilihKategori', '-')
+            ->assertSee('Produk Polos')->assertDontSee('Bayam Krispi')
+            ->call('pilihKategori', '')
+            ->assertSee('Jus Honje')->assertSee('Bayam Krispi')->assertSee('Produk Polos');
+
+        // Keranjang tetap utuh saat berpindah kategori.
+        $jus = Produk::firstWhere('nama_produk', 'Jus Honje');
+        $c->call('tambah', $jus->id_produk)->call('pilihKategori', 'Makanan')
+            ->assertSet('keranjang', [$jus->id_produk => 1]);
+
+        // Nilai kategori yang tidak dikenal kembali ke "Semua".
+        $c->call('pilihKategori', 'Camilan')->assertSet('filterKategori', '');
     }
 
     public function test_kategori_hanya_makanan_atau_minuman_dan_bisa_dicari(): void

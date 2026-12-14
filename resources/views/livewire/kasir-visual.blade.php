@@ -86,8 +86,29 @@
                 <input id="cari" type="search" wire:model.live.debounce.300ms="cari" placeholder="Cari produk..." class="input input-pill min-h-[3.25rem]">
             </div>
 
+            {{-- Filter kategori: geser ke samping di layar kecil. --}}
+            @php
+                $pilihan = ['' => ['Semua', $jumlahPerKategori->sum()]];
+                foreach ($jumlahPerKategori as $nama => $jumlah) {
+                    $pilihan[$nama === '' ? '-' : $nama] = [$nama === '' ? 'Tanpa kategori' : $nama, $jumlah];
+                }
+                $chip = 'inline-flex min-h-tap shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500';
+            @endphp
+            @if (count($pilihan) > 1 || $filterKategori !== '')
+                <nav aria-label="Filter kategori produk" class="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1">
+                    @foreach ($pilihan as $nilai => [$label, $jumlah])
+                        @php $aktif = $filterKategori === (string) $nilai; @endphp
+                        <button type="button" wire:key="kasir-kategori-{{ $loop->index }}" wire:click="pilihKategori(@js((string) $nilai))" aria-pressed="{{ $aktif ? 'true' : 'false' }}"
+                                @class([$chip, 'border-brand-700 bg-brand-700 text-white' => $aktif, 'border-slate-200 bg-white text-slate-700 hover:border-brand-300 hover:bg-brand-50' => ! $aktif])>
+                            {{ $label }}
+                            <span @class(['rounded-full px-2 py-0.5 text-xs tabular-nums', 'bg-white/20' => $aktif, 'bg-slate-100 text-slate-600' => ! $aktif])>{{ $jumlah }}</span>
+                        </button>
+                    @endforeach
+                </nav>
+            @endif
+
             @if ($produkList->isEmpty())
-                <x-card><x-empty-state icon="bag" :title="$cari ? 'Produk tidak ditemukan' : 'Belum ada produk yang siap dijual'" text="Produk harus memiliki harga jual agar muncul di kasir." /></x-card>
+                <x-card><x-empty-state icon="bag" :title="$cari || $filterKategori !== '' ? 'Produk tidak ditemukan' : 'Belum ada produk yang siap dijual'" text="Produk harus memiliki harga jual agar muncul di kasir." /></x-card>
             @else
                 <div class="grid auto-rows-fr grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4">
                     @foreach ($produkList as $p)

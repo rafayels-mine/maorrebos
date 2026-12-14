@@ -22,6 +22,9 @@ class KasirVisual extends Component
 
     public string $cari = '';
 
+    /** Filter kategori: '' = semua produk, '-' = tanpa kategori. */
+    public string $filterKategori = '';
+
     /** @var array<int,int|float> id_produk => kuantitas */
     public array $keranjang = [];
 
@@ -49,6 +52,11 @@ class KasirVisual extends Component
     public function mount(): void
     {
         $this->authorize('create', TransaksiPenjualan::class);
+    }
+
+    public function pilihKategori(string $kategori): void
+    {
+        $this->filterKategori = in_array($kategori, ['-', ...Produk::KATEGORI], true) ? $kategori : '';
     }
 
     // ---- Keranjang ----
@@ -312,8 +320,16 @@ class KasirVisual extends Component
 
     public function render(): View
     {
+        $siapJual = fn () => Produk::aktif()->punyaHarga()->cari($this->cari ?: null);
+
         return view('livewire.kasir-visual', [
-            'produkList' => Produk::aktif()->punyaHarga()->cari($this->cari ?: null)->orderBy('nama_produk')->limit(80)->get(),
+            'produkList' => $siapJual()
+                ->when($this->filterKategori === '-', fn ($q) => $q->whereNull('kategori'))
+                ->when(! in_array($this->filterKategori, ['', '-'], true), fn ($q) => $q->where('kategori', $this->filterKategori))
+                ->orderBy('nama_produk')->limit(80)->get(),
+            'jumlahPerKategori' => $siapJual()
+                ->selectRaw('kategori, COUNT(*) as jumlah')->groupBy('kategori')->orderBy('kategori')
+                ->pluck('jumlah', 'kategori'),
             'jumlahItem' => array_sum($this->keranjang),
         ]);
     }
